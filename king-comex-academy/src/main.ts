@@ -67,7 +67,7 @@ content=title('LABORATÓRIO TRIBUTÁRIO','Custo nacionalizado','Alíquotas, desp
 +card('Produtos',st.items.map((it,i)=>'<h3>'+esc(it.name)+'</h3>'+grid([['Quantidade','qty'],['Preço FOB unitário','unitPriceFob'],['Peso kg','weightKg'],['II %','ii'],['IPI %','ipi'],['PIS %','pis'],['COFINS %','cofins'],['Preço venda R$','salePriceUnitBRL']].map(([l,k])=>field(l,'items.'+i+'.'+k,it[k])))).join(''))
 +'<div class="cards">'+[['Valor aduaneiro',r.totals.customsValue],['Tributos',r.totals.totalTaxes],['Custo total',r.totals.totalCost],['Custo por kg',r.totals.avgCostPerKg]].map(x=>card(x[0],'<div class="metric"><strong>'+brl(x[1])+'</strong></div>')).join('')+'</div>'
 +card('Custo por produto','<div class="tablewrap"><table><tr><th>Produto</th><th>Unitário</th><th>Por kg</th><th>Margem preliminar</th></tr>'+r.items.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+brl(x.unitCost)+'</td><td>'+brl(x.costPerKg)+'</td><td>'+fmt((x.margin||0)*100)+'%</td></tr>').join('')+'</table></div>'+button('Salvar cenário','scenario'))
-+card('Cenários salvos',st.comparisons.map(x=>'<p>'+esc(x.name)+': '+brl(x.cost)+'</p>').join('')||'<p>Salve cenários com diferentes parâmetros para compará-los.</p>');
++card('Cenários salvos',st.comparisons.map((x,i)=>'<p>'+esc(x.name)+': '+brl(x.cost)+' '+(x.params&&x.items?button('Restaurar','loadScenario',i,'secondary'):'')+' '+button('Excluir','deleteScenario',i,'secondary')+'</p>').join('')||'<p>Salve cenários com diferentes parâmetros para compará-los.</p>');
 }
 if(page==='professor'){
 content=title('TUTOR CONTEXTUAL','Professor KING','Respostas pré-definidas por palavra-chave. IA generativa e voz ainda não estão integradas.')
@@ -109,7 +109,9 @@ if(a==='submit'){if(answers.filter(Number.isInteger).length!==MODULES[mi].quiz.l
 if(a==='retry'){answers=[];showResult=false;return render()}
 if(a==='lablog'){const issues=validateDocs(getCase());st.logs.push({id:caseId,date:new Date().toLocaleString('pt-BR'),event:v+' com '+issues.length+' divergência(s)'});save();return render()}
 if(a==='restore'){st.labs[st.labs.findIndex(x=>x.id===caseId)]=structuredClone(SCENARIOS.find(x=>x.id===caseId));save();return render()}
-if(a==='scenario'){const name=prompt('Nome do cenário:','Cenário '+(st.comparisons.length+1));if(name){st.comparisons.push({name,cost:calculate(st.items,st.params).totals.totalCost});save();render()}return}
+if(a==='scenario'){const name=prompt('Nome do cenário:','Cenário '+(st.comparisons.length+1));if(name){st.comparisons.push({name,cost:calculate(st.items,st.params).totals.totalCost,params:structuredClone(st.params),items:structuredClone(st.items)});save();render()}return}
+if(a==='loadScenario'){const s=st.comparisons[+v];try{calculate(s.items,s.params);st.items=structuredClone(s.items);st.params=structuredClone(s.params);save();render()}catch{alert('Cenário inválido')}return}
+if(a==='deleteScenario'){if(confirm('Excluir cenário?')){st.comparisons.splice(+v,1);save();render()}return}
 if(a==='export'){const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:'application/json'}));link.href=url;link.download='king-comex-backup.json';link.click();URL.revokeObjectURL(url)}
 if(a==='clear'&&confirm('Apagar definitivamente o progresso local?')){st=structuredClone(defaults);missionIndex=0;missionFeedback='';save();go('inicio')}
 }));
