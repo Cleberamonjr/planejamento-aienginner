@@ -12,6 +12,15 @@ const near = (a: number, b: number, tol = 0.01) => Math.abs(a - b) <= tol;
 export function validateDocs(s: Pick<LabScenario, "expectedCurrency" | "invoice" | "packing">): Issue[] {
   const { invoice: inv, packing: pl } = s;
   const issues: Issue[] = [];
+  const invalid = (n: number) => !Number.isFinite(n) || n < 0;
+  const issue = (message: string) => issues.push({code:"DADOS_INVALIDOS",severity:"erro",message,consequence:"Simulação: corrigir antes de registrar."});
+  if (!inv.number.trim() || !inv.currency.trim() || !inv.incoterm.trim()) issue("Identificação, moeda e condição comercial devem ser informadas.");
+  if (!Number.isInteger(pl.packages) || pl.packages <= 0) issue("Quantidade de volumes inválida.");
+  if (invalid(inv.declaredTotal) || invalid(pl.declaredNetKg)) issue("Totais inválidos.");
+  for (const l of inv.lines) if (!Number.isInteger(l.qty) || l.qty <= 0 || invalid(l.unitPrice) || invalid(l.netKg)) issue("Linha de invoice inválida: "+l.description);
+  for (const l of pl.lines) if (!Number.isInteger(l.qty) || l.qty <= 0 || invalid(l.netKg) || invalid(l.grossKg)) issue("Linha de packing list inválida: "+l.description);
+  for (const l of pl.lines) if (!inv.lines.some(x=>x.id===l.id)) issue("Item sem correspondência na invoice: "+l.description);
+  if (new Set(inv.lines.map(x=>x.id)).size!==inv.lines.length || new Set(pl.lines.map(x=>x.id)).size!==pl.lines.length) issue("Identificadores duplicados.");
   const invSum = inv.lines.reduce((t, l) => t + l.qty * l.unitPrice, 0);
   if (!near(invSum, inv.declaredTotal, 0.05))
     issues.push({ code: "VALOR_TOTAL", severity: "erro", message: `Soma das linhas da invoice (${invSum.toFixed(2)}) difere do total declarado (${inv.declaredTotal.toFixed(2)}).`, consequence: "Simulação: valor aduaneiro inconsistente; o despacho fictício fica em exigência até retificação." });
@@ -21,8 +30,8 @@ export function validateDocs(s: Pick<LabScenario, "expectedCurrency" | "invoice"
     issues.push({ code: "MOEDA_PL", severity: "alerta", message: `Packing list indica moeda ${pl.currency}, invoice indica ${inv.currency}.`, consequence: "Simulação: divergência documental gera pedido de esclarecimento ao importador fictício." });
   if (pl.invoiceRef.trim() !== inv.number.trim())
     issues.push({ code: "REFERENCIA", severity: "alerta", message: `Packing list referencia "${pl.invoiceRef}", invoice é "${inv.number}".`, consequence: "Simulação: documentos não vinculados; conferência manual atrasa a liberação." });
-  inv.lines.forEach((l, idx) => {
-    const p = pl.lines.find((x) => x.id === l.id) ?? pl.lines[idx];
+  inv.lines.forEach((l) => {
+    const p = pl.lines.find((x) => x.id === l.id);
     if (!p) {
       issues.push({ code: "LINHA_AUSENTE", severity: "erro", message: `Item "${l.description}" não consta no packing list.`, consequence: "Simulação: carga sem correspondência documental é separada para conferência física." });
       return;
