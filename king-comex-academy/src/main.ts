@@ -8,7 +8,7 @@ import {askProfessor} from './lib/professor';
 import {SOURCES} from './lib/sources';
 import {DEFAULT_STEPS,autonomyScore} from './lib/autonomy';
 const key='king-comex-academy-v1';
-const defaults={progress:EMPTY_PROGRESS,labs:SCENARIOS,logs:[],items:DEFAULT_ITEMS,params:DEFAULT_PARAMS,comparisons:[],steps:DEFAULT_STEPS,chat:[]};
+const defaults={progress:EMPTY_PROGRESS,labs:SCENARIOS,logs:[],items:DEFAULT_ITEMS,params:DEFAULT_PARAMS,comparisons:[],scenarioMode:'Regime comum — hipótese',steps:DEFAULT_STEPS,chat:[]};
 let st;
 try{st={...structuredClone(defaults),...JSON.parse(localStorage.getItem(key)||'{}')}}catch{st=structuredClone(defaults)}
 let missionIndex=Number.isInteger(st.missionIndex)&&st.missionIndex>=0&&st.missionIndex<MISSIONS.length?st.missionIndex:0, missionFeedback=typeof st.missionFeedback==='string'?st.missionFeedback:'';
@@ -63,11 +63,11 @@ content=title('SIMULADOR DOCUMENTAL','Commercial Invoice e Packing List','Casos 
 if(page==='tributos'){
 let r;try{r=calculate(st.items,st.params)}catch{st.items=structuredClone(DEFAULT_ITEMS);st.params=structuredClone(DEFAULT_PARAMS);r=calculate(st.items,st.params);save();alert('Parâmetros inválidos restaurados para o cenário didático padrão.')}
 content=title('LABORATÓRIO TRIBUTÁRIO','Custo nacionalizado','Alíquotas, despesas e câmbio hipotéticos. Não utilizar para recolhimento real.')
-+card('Parâmetros',grid([['Câmbio BRL/moeda','fxRate'],['Frete','freight'],['Seguro','insurance'],['ICMS %','icms'],['Despesas aduaneiras R$','customsExpensesBRL'],['Outras despesas R$','otherExpensesBRL']].map(([label,k])=>field(label,'params.'+k,st.params[k]))))
++card('Modalidade de estudo','<label class="field">Modelo<select id="scenarioMode">'+['Regime comum — hipótese','Remessa expressa — hipótese','DSI — hipótese'].map(m=>'<option '+(st.scenarioMode===m?'selected':'')+'>'+esc(m)+'</option>').join('')+'</select></label><p class="notice">A modalidade é uma etiqueta de comparação. O motor permanece genérico; ajuste os parâmetros manualmente. Não representa o regime tributário legal de cada modalidade.</p>')+card('Parâmetros',grid([['Câmbio BRL/moeda','fxRate'],['Frete','freight'],['Seguro','insurance'],['ICMS %','icms'],['Despesas aduaneiras R$','customsExpensesBRL'],['Outras despesas R$','otherExpensesBRL']].map(([label,k])=>field(label,'params.'+k,st.params[k]))))
 +card('Produtos',st.items.map((it,i)=>'<h3>'+esc(it.name)+'</h3>'+grid([['Quantidade','qty'],['Preço FOB unitário','unitPriceFob'],['Peso kg','weightKg'],['II %','ii'],['IPI %','ipi'],['PIS %','pis'],['COFINS %','cofins'],['Preço venda R$','salePriceUnitBRL']].map(([l,k])=>field(l,'items.'+i+'.'+k,it[k])))).join(''))
 +'<div class="cards">'+[['Valor aduaneiro',r.totals.customsValue],['Tributos',r.totals.totalTaxes],['Custo total',r.totals.totalCost],['Custo por kg',r.totals.avgCostPerKg]].map(x=>card(x[0],'<div class="metric"><strong>'+brl(x[1])+'</strong></div>')).join('')+'</div>'
 +card('Custo por produto','<div class="tablewrap"><table><tr><th>Produto</th><th>Unitário</th><th>Por kg</th><th>Margem preliminar</th></tr>'+r.items.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+brl(x.unitCost)+'</td><td>'+brl(x.costPerKg)+'</td><td>'+fmt((x.margin||0)*100)+'%</td></tr>').join('')+'</table></div>'+button('Salvar cenário','scenario'))
-+card('Cenários salvos',st.comparisons.map((x,i)=>'<p>'+esc(x.name)+': '+brl(x.cost)+' '+(x.params&&x.items?button('Restaurar','loadScenario',i,'secondary'):'')+' '+button('Excluir','deleteScenario',i,'secondary')+'</p>').join('')||'<p>Salve cenários com diferentes parâmetros para compará-los.</p>');
++card('Cenários salvos',st.comparisons.map((x,i)=>'<p>'+esc(x.name)+' · '+esc(x.mode||'Sem modalidade')+': '+brl(x.cost)+' '+(x.params&&x.items?button('Restaurar','loadScenario',i,'secondary'):'')+' '+button('Excluir','deleteScenario',i,'secondary')+'</p>').join('')||'<p>Salve cenários com diferentes parâmetros para compará-los.</p>');
 }
 if(page==='professor'){
 content=title('TUTOR CONTEXTUAL','Professor KING','Respostas pré-definidas por palavra-chave. IA generativa e voz ainda não estão integradas.')
@@ -109,14 +109,15 @@ if(a==='submit'){if(answers.filter(Number.isInteger).length!==MODULES[mi].quiz.l
 if(a==='retry'){answers=[];showResult=false;return render()}
 if(a==='lablog'){const issues=validateDocs(getCase());st.logs.push({id:caseId,date:new Date().toLocaleString('pt-BR'),event:v+' com '+issues.length+' divergência(s)'});save();return render()}
 if(a==='restore'){st.labs[st.labs.findIndex(x=>x.id===caseId)]=structuredClone(SCENARIOS.find(x=>x.id===caseId));save();return render()}
-if(a==='scenario'){const name=prompt('Nome do cenário:','Cenário '+(st.comparisons.length+1));if(name){st.comparisons.push({name,cost:calculate(st.items,st.params).totals.totalCost,params:structuredClone(st.params),items:structuredClone(st.items)});save();render()}return}
-if(a==='loadScenario'){const s=st.comparisons[+v];try{calculate(s.items,s.params);st.items=structuredClone(s.items);st.params=structuredClone(s.params);save();render()}catch{alert('Cenário inválido')}return}
+if(a==='scenario'){const name=prompt('Nome do cenário:','Cenário '+(st.comparisons.length+1));if(name){st.comparisons.push({name,cost:calculate(st.items,st.params).totals.totalCost,mode:st.scenarioMode,params:structuredClone(st.params),items:structuredClone(st.items)});save();render()}return}
+if(a==='loadScenario'){const s=st.comparisons[+v];try{calculate(s.items,s.params);st.items=structuredClone(s.items);st.params=structuredClone(s.params);st.scenarioMode=s.mode||defaults.scenarioMode;save();render()}catch{alert('Cenário inválido')}return}
 if(a==='deleteScenario'){if(confirm('Excluir cenário?')){st.comparisons.splice(+v,1);save();render()}return}
 if(a==='export'){const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:'application/json'}));link.href=url;link.download='king-comex-backup.json';link.click();URL.revokeObjectURL(url)}
 if(a==='clear'&&confirm('Apagar definitivamente o progresso local?')){st=structuredClone(defaults);missionIndex=0;missionFeedback='';save();go('inicio')}
 }));
 root.querySelectorAll('[data-answer]').forEach(x=>x.addEventListener('change',()=>{answers[+x.dataset.answer]=+x.value}));
 root.querySelectorAll('[data-field]').forEach(x=>x.addEventListener('change',()=>{const path=x.dataset.field,value=x.type==='number'?Number(x.value):x.value;if(x.type==='number'&&(!Number.isFinite(value)||value<0))return alert('Informe um número não negativo.');const obj=page==='laboratorio'?getCase():st;const candidate=structuredClone(obj);setpath(candidate,path,value);if(page==='tributos'){try{calculate(candidate.items,candidate.params)}catch(e){alert(e.message);render();return}}setpath(obj,path,value);save();render()}));
+root.querySelector('#scenarioMode')?.addEventListener('change',e=>{st.scenarioMode=e.target.value;save()});
 root.querySelector('#casepick')?.addEventListener('change',e=>{caseId=e.target.value;render()});
 root.querySelector('#chat')?.addEventListener('submit',e=>{e.preventDefault();const q=new FormData(e.target).get('question').toString();st.chat.push({who:'Você',text:q},{who:'Professor (respostas fixas)',text:askProfessor(q).text});save();render()});
 root.querySelectorAll('[data-step]').forEach(x=>x.addEventListener('change',()=>{st.steps[+x.dataset.step].mode=x.value;save();render()}));
