@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {calculate,DEFAULT_ITEMS,DEFAULT_PARAMS} from '../src/lib/calc.ts';
+import {SCENARIOS,validateDocs} from '../src/lib/lab.ts';
+import {MODULES,TOTAL_HOURS} from '../src/lib/curriculum.ts';
+import {scoreQuiz,recordAttempt,EMPTY_PROGRESS,isModuleUnlocked} from '../src/lib/progress.ts';
+test('currículo 60h',()=>{assert.equal(TOTAL_HOURS,60);assert.equal(MODULES.length,15)});
+test('ICMS inválido rejeitado',()=>assert.throws(()=>calculate(DEFAULT_ITEMS,{...DEFAULT_PARAMS,icms:100})));
+test('rateio preserva frete',()=>{const r=calculate(DEFAULT_ITEMS,DEFAULT_PARAMS);assert.ok(Math.abs(r.totals.freightBRL-DEFAULT_PARAMS.freight*DEFAULT_PARAMS.fxRate)<1e-8)});
+test('ICMS por dentro',()=>{const r=calculate(DEFAULT_ITEMS,DEFAULT_PARAMS);assert.ok(Math.abs(r.totals.icms-r.totals.icmsBase*DEFAULT_PARAMS.icms/100)<1e-8)});
+test('divergências documentais',()=>{assert.ok(validateDocs(SCENARIOS[0]).some(x=>x.code==='QUANTIDADE'));assert.ok(validateDocs(SCENARIOS[1]).some(x=>x.code==='VALOR_TOTAL'))});
+test('bloqueio de avaliação',()=>{assert.equal(isModuleUnlocked(1,MODULES,EMPTY_PROGRESS),false);assert.throws(()=>recordAttempt(EMPTY_PROGRESS,MODULES[0],[]))});
+test('limiar 90%',()=>{const q=Array.from({length:10},()=>({q:'?',options:['a','b'],correct:0,explain:''}));assert.equal(scoreQuiz([0,0,0,0,0,0,0,0,0,1],q).passed,true);assert.equal(scoreQuiz([0,0,0,0,0,0,0,0,1,1],q).passed,false)});
