@@ -25,6 +25,8 @@ export function isQuizUnlocked(m: ModuleShape, p: Progress): boolean {
 }
 
 export function recordAttempt(p: Progress, m: ModuleShape, answers: number[]): Progress {
+  if (!isQuizUnlocked(m,p)) throw new Error('Conclua todas as aulas.');
+  if (answers.length !== m.quiz.length || m.quiz.some((q,i)=>!Number.isInteger(answers[i]) || answers[i]<0 || answers[i]>=q.options.length)) throw new Error('Avaliação incompleta ou inválida.');
   const s = scoreQuiz(answers, m.quiz);
   const prev = p.quiz[m.id];
   return {
