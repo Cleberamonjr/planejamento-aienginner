@@ -11,12 +11,12 @@ const key='king-comex-academy-v1';
 const defaults={progress:EMPTY_PROGRESS,labs:SCENARIOS,logs:[],items:DEFAULT_ITEMS,params:DEFAULT_PARAMS,comparisons:[],steps:DEFAULT_STEPS,chat:[]};
 let st;
 try{st={...structuredClone(defaults),...JSON.parse(localStorage.getItem(key)||'{}')}}catch{st=structuredClone(defaults)}
-let missionIndex=0, missionFeedback='';
+let missionIndex=Number.isInteger(st.missionIndex)&&st.missionIndex>=0&&st.missionIndex<MISSIONS.length?st.missionIndex:0, missionFeedback=typeof st.missionFeedback==='string'?st.missionFeedback:'';
 let page='inicio',mi=0,li=0,caseId='relogios',answers=[],showResult=false;
 const root=document.getElementById('app');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
-const save=()=>localStorage.setItem(key,JSON.stringify(st));
+const save=()=>{st.missionIndex=missionIndex;st.missionFeedback=missionFeedback;try{localStorage.setItem(key,JSON.stringify(st))}catch{alert('Não foi possível salvar localmente. Exporte um backup.')}};
 const links=[['inicio','▦','Dashboard'],['jornada','◈','Jornada 60h'],['laboratorio','▣','Documentos'],['tributos','∑','Tributos'],['professor','✦','Professor'],['autonomia','♧','Autonomia'],['fontes','§','Legislação'],['dados','☷','Meus dados'],['missao','◇','Despacho']];
 function go(p){const changed=page!==p;page=p;showResult=false;render();if(changed)root.querySelector('main')?.classList.add('king-enter');scrollTo(0,0)}
 function title(k,t,d){return '<div class="eyebrow">'+esc(k)+'</div><h1>'+esc(t)+'</h1><p class="subtitle">'+esc(d)+'</p>'}
@@ -61,7 +61,7 @@ content=title('SIMULADOR DOCUMENTAL','Commercial Invoice e Packing List','Casos 
 +card('Histórico',st.logs.filter(x=>x.id===caseId).map(x=>'<p>'+esc(x.date)+' — '+esc(x.event)+'</p>').join('')||'<p>Nenhuma decisão registrada.</p>');
 }
 if(page==='tributos'){
-const r=calculate(st.items,st.params);
+let r;try{r=calculate(st.items,st.params)}catch{st.items=structuredClone(DEFAULT_ITEMS);st.params=structuredClone(DEFAULT_PARAMS);r=calculate(st.items,st.params);save();alert('Parâmetros inválidos restaurados para o cenário didático padrão.')}
 content=title('LABORATÓRIO TRIBUTÁRIO','Custo nacionalizado','Alíquotas, despesas e câmbio hipotéticos. Não utilizar para recolhimento real.')
 +card('Parâmetros',grid([['Câmbio BRL/moeda','fxRate'],['Frete','freight'],['Seguro','insurance'],['ICMS %','icms'],['Despesas aduaneiras R$','customsExpensesBRL'],['Outras despesas R$','otherExpensesBRL']].map(([label,k])=>field(label,'params.'+k,st.params[k]))))
 +card('Produtos',st.items.map((it,i)=>'<h3>'+esc(it.name)+'</h3>'+grid([['Quantidade','qty'],['Preço FOB unitário','unitPriceFob'],['Peso kg','weightKg'],['II %','ii'],['IPI %','ipi'],['PIS %','pis'],['COFINS %','cofins'],['Preço venda R$','salePriceUnitBRL']].map(([l,k])=>field(l,'items.'+i+'.'+k,it[k])))).join(''))
@@ -99,9 +99,9 @@ root.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=
 const a=b.dataset.action,v=b.dataset.value;
 if(a==='go')return go(v);
 if(a==='missionAnswer'){const m=MISSIONS[missionIndex];const ok=Number(v)===m.correct;missionFeedback=(ok?'Correto. ':'Incorreto. '+m.effect+' ')+m.why;st.logs.push({id:'missao',date:new Date().toISOString(),event:m.title+': '+(ok?'correto':'incorreto')});save();return render()}
-if(a==='missionNext'){if(!missionFeedback)return alert('Responda primeiro.');if(missionIndex===MISSIONS.length-1)return alert('Jornada concluída. Revise suas decisões.');missionIndex++;missionFeedback='';return render()}
-if(a==='missionReset'){missionIndex=0;missionFeedback='';return render()}
-if(a==='module'){mi=+v;li=0;return go('modulo')}
+if(a==='missionNext'){if(!missionFeedback)return alert('Responda primeiro.');if(missionIndex===MISSIONS.length-1)return alert('Jornada concluída. Revise suas decisões.');missionIndex++;missionFeedback='';save();return render()}
+if(a==='missionReset'){missionIndex=0;missionFeedback='';save();return render()}
+if(a==='module'){if(!isModuleUnlocked(+v,MODULES,st.progress))return;mi=+v;li=0;return go('modulo')}
 if(a==='lesson'){li=+v;return render()}
 if(a==='done'){st.progress.lessonsDone[MODULES[mi].lessons[li].id]=true;save();return render()}
 if(a==='quiz'){if(!isQuizUnlocked(MODULES[mi],st.progress))return alert('Conclua todas as aulas.');answers=[];return go('quiz')}
@@ -111,7 +111,7 @@ if(a==='lablog'){const issues=validateDocs(getCase());st.logs.push({id:caseId,da
 if(a==='restore'){st.labs[st.labs.findIndex(x=>x.id===caseId)]=structuredClone(SCENARIOS.find(x=>x.id===caseId));save();return render()}
 if(a==='scenario'){const name=prompt('Nome do cenário:','Cenário '+(st.comparisons.length+1));if(name){st.comparisons.push({name,cost:calculate(st.items,st.params).totals.totalCost});save();render()}return}
 if(a==='export'){const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:'application/json'}));link.href=url;link.download='king-comex-backup.json';link.click();URL.revokeObjectURL(url)}
-if(a==='clear'&&confirm('Apagar definitivamente o progresso local?')){st=structuredClone(defaults);save();go('inicio')}
+if(a==='clear'&&confirm('Apagar definitivamente o progresso local?')){st=structuredClone(defaults);missionIndex=0;missionFeedback='';save();go('inicio')}
 }));
 root.querySelectorAll('[data-answer]').forEach(x=>x.addEventListener('change',()=>{answers[+x.dataset.answer]=+x.value}));
 root.querySelectorAll('[data-field]').forEach(x=>x.addEventListener('change',()=>{const path=x.dataset.field,value=x.type==='number'?Number(x.value):x.value;if(x.type==='number'&&(!Number.isFinite(value)||value<0))return alert('Informe um número não negativo.');const obj=page==='laboratorio'?getCase():st;const candidate=structuredClone(obj);setpath(candidate,path,value);if(page==='tributos'){try{calculate(candidate.items,candidate.params)}catch(e){alert(e.message);render();return}}setpath(obj,path,value);save();render()}));
