@@ -18,7 +18,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const save=()=>localStorage.setItem(key,JSON.stringify(st));
 const links=[['inicio','▦','Dashboard'],['jornada','◈','Jornada 60h'],['laboratorio','▣','Documentos'],['tributos','∑','Tributos'],['professor','✦','Professor'],['autonomia','♧','Autonomia'],['fontes','§','Legislação'],['dados','☷','Meus dados'],['missao','◇','Despacho']];
-function go(p){page=p;showResult=false;render();scrollTo(0,0)}
+function go(p){const changed=page!==p;page=p;showResult=false;render();if(changed)root.querySelector('main')?.classList.add('king-enter');scrollTo(0,0)}
 function title(k,t,d){return '<div class="eyebrow">'+esc(k)+'</div><h1>'+esc(t)+'</h1><p class="subtitle">'+esc(d)+'</p>'}
 function card(t,b){return '<section class="card"><h2>'+esc(t)+'</h2>'+b+'</section>'}
 function button(t,action,value='',cls='btn'){return '<button class="'+cls+'" data-action="'+action+'" data-value="'+esc(value)+'">'+t+'</button>'}
