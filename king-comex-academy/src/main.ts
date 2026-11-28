@@ -1,3 +1,4 @@
+import {MISSIONS} from './lib/mission';
 import './style.css';
 import {MODULES,TOTAL_HOURS} from './lib/curriculum';
 import {EMPTY_PROGRESS,isModuleUnlocked,isQuizUnlocked,recordAttempt,completedHours,scoreQuiz} from './lib/progress';
@@ -10,12 +11,13 @@ const key='king-comex-academy-v1';
 const defaults={progress:EMPTY_PROGRESS,labs:SCENARIOS,logs:[],items:DEFAULT_ITEMS,params:DEFAULT_PARAMS,comparisons:[],steps:DEFAULT_STEPS,chat:[]};
 let st;
 try{st={...structuredClone(defaults),...JSON.parse(localStorage.getItem(key)||'{}')}}catch{st=structuredClone(defaults)}
+let missionIndex=0, missionFeedback='';
 let page='inicio',mi=0,li=0,caseId='relogios',answers=[],showResult=false;
 const root=document.getElementById('app');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const save=()=>localStorage.setItem(key,JSON.stringify(st));
-const links=[['inicio','▦','Dashboard'],['jornada','◈','Jornada 60h'],['laboratorio','▣','Documentos'],['tributos','∑','Tributos'],['professor','✦','Professor'],['autonomia','♧','Autonomia'],['fontes','§','Legislação'],['dados','☷','Meus dados']];
+const links=[['inicio','▦','Dashboard'],['jornada','◈','Jornada 60h'],['laboratorio','▣','Documentos'],['tributos','∑','Tributos'],['professor','✦','Professor'],['autonomia','♧','Autonomia'],['fontes','§','Legislação'],['dados','☷','Meus dados'],['missao','◇','Despacho']];
 function go(p){page=p;showResult=false;render();scrollTo(0,0)}
 function title(k,t,d){return '<div class="eyebrow">'+esc(k)+'</div><h1>'+esc(t)+'</h1><p class="subtitle">'+esc(d)+'</p>'}
 function card(t,b){return '<section class="card"><h2>'+esc(t)+'</h2>'+b+'</section>'}
@@ -80,6 +82,10 @@ if(page==='fontes'){
 content=title('FONTES PRIMÁRIAS','Biblioteca jurídica','Fontes para consulta. Vigência e conteúdo ainda não foram verificados.')
 +SOURCES.map(x=>card(x.org,'<p>'+esc(x.title)+'</p><p class="notice">Status: não verificado em 28/11/2026</p><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Abrir fonte oficial ↗</a>')).join('');
 }
+if(page==='missao'){
+const m=MISSIONS[missionIndex];
+content=title('SIMULAÇÃO INTEGRADA','Despacho fictício','Treine decisões. Não reproduz telas oficiais nem transmite declarações.')+card('Etapa '+(missionIndex+1)+' de '+MISSIONS.length+' — '+m.title,'<p>'+esc(m.question)+'</p>'+m.options.map((o,i)=>button(esc(o),'missionAnswer',i,'secondary')).join(' ')+'<p>'+esc(missionFeedback)+'</p>'+button('Próxima etapa','missionNext')+' '+button('Reiniciar','missionReset','', 'secondary'));
+}
 if(page==='dados'){
 content=title('PERSISTÊNCIA LOCAL','Seus dados','Os dados são armazenados somente neste navegador.')
 +card('Backup e privacidade',button('Exportar backup JSON','export')+' <label class="secondary">Importar <input id="import" type="file" accept="application/json"></label> '+button('Apagar progresso','clear','','secondary')+'<p class="notice">Não insira dados comerciais reais ou sensíveis. Não há autenticação nesta versão.</p>');
@@ -92,6 +98,9 @@ function wire(){
 root.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{
 const a=b.dataset.action,v=b.dataset.value;
 if(a==='go')return go(v);
+if(a==='missionAnswer'){const m=MISSIONS[missionIndex];const ok=Number(v)===m.correct;missionFeedback=(ok?'Correto. ':'Incorreto. '+m.effect+' ')+m.why;st.logs.push({id:'missao',date:new Date().toISOString(),event:m.title+': '+(ok?'correto':'incorreto')});save();return render()}
+if(a==='missionNext'){if(!missionFeedback)return alert('Responda primeiro.');if(missionIndex===MISSIONS.length-1)return alert('Jornada concluída. Revise suas decisões.');missionIndex++;missionFeedback='';return render()}
+if(a==='missionReset'){missionIndex=0;missionFeedback='';return render()}
 if(a==='module'){mi=+v;li=0;return go('modulo')}
 if(a==='lesson'){li=+v;return render()}
 if(a==='done'){st.progress.lessonsDone[MODULES[mi].lessons[li].id]=true;save();return render()}
