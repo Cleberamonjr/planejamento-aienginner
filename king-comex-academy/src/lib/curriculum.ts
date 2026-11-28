@@ -159,9 +159,38 @@ function rotate(qq: QuizQuestion, k: number): QuizQuestion {
   return { ...qq, options, correct: (qq.correct - k + n) % n };
 }
 
+const applied = [
+["Uma norma foi alterada após a elaboração da aula. Qual fonte prevalece?","Texto oficial vigente aplicável à operação","Material antigo do curso"],
+["A empresa mudou de atividade. O que revisar?","Compatibilidade cadastral, fiscal e operacional","Somente a marca comercial"],
+["O representante mudou. O que conferir?","Credenciamento e poderes aplicáveis","Apenas o endereço do fornecedor"],
+["A carga é comercial. O que define o procedimento?","Requisitos da modalidade e características da operação","Somente o peso"],
+["O contrato indica FOB em transporte aéreo. O que revisar?","Adequação do Incoterm ao modal e contrato","Somente a moeda"],
+["O fornecedor alterou quantidades. Qual ação?","Reconciliar documentos antes do embarque","Manter os totais antigos"],
+["O peso bruto aumentou. Qual ação?","Revisar embalagem, cotação e documentos","Ignorar o peso"],
+["Dois relógios têm materiais diferentes. O que fazer?","Analisar características e regras de classificação de cada produto","Usar o mesmo código automaticamente"],
+["Há custo adicional relacionado à venda. Qual ação?","Analisar inclusão na valoração conforme regras aplicáveis","Excluir automaticamente"],
+["A alíquota simulada mudou. Qual ação?","Recalcular e validar fonte oficial e vigência","Manter o resultado anterior"],
+["Um atributo obrigatório está ausente. Qual ação?","Obter especificação técnica e completar cadastro","Inventar atributo"],
+["O cronograma de migração mudou. Qual ação?","Consultar abrangência oficial antes do registro","Repetir o procedimento anterior"],
+["Há exigência documental. Qual ação?","Responder com evidências e correções rastreáveis","Ignorar a exigência"],
+["A quantidade recebida diverge. Qual ação?","Registrar e reconciliar estoque e documentos","Apagar a divergência"],
+["A margem ficou negativa. Qual ação?","Reavaliar custos, preço e viabilidade antes de contratar","Prosseguir sem revisão"]
+];
+function additional(i:number):QuizQuestion[]{
+ const [question,correct,wrong]=applied[i];
+ return [
+ q(question,[correct,wrong,"Escolher aleatoriamente","Ignorar a situação"],0,correct),
+ q("Qual evidência sustenta a decisão neste módulo?",["Documentação verificável e fonte aplicável","Palpite","Mensagem sem contexto","Preço isolado"],0,"A decisão precisa ser rastreável."),
+ q("Se faltar informação essencial, como agir?",["Identificar a lacuna e obter evidência","Inventar dados","Assumir aprovação","Ocultar a lacuna"],0,"Não presumir dados essenciais."),
+ q("Como tratar uma hipótese usada no exercício?",["Identificá-la como hipótese e validar antes do uso real","Apresentá-la como regra oficial","Apagá-la","Aplicá-la universalmente"],0,"Simulação não equivale a validação oficial."),
+ q("Qual registro facilita uma revisão posterior?",["Decisão, justificativa, fonte e data","Somente resultado","Nenhum registro","Somente nome do produto"],0,"Preserve a trilha de auditoria."),
+ q("Se a verificação contradiz a decisão inicial, o que fazer?",["Revisar a decisão e documentar a correção","Manter por conveniência","Ocultar evidência","Excluir histórico"],0,"Corrigir com rastreabilidade.")
+ ];
+}
+
 export const MODULES: Module[] = RAW.map(([title, hours, summary, lessons, quiz], i) => {
   const id = `m${String(i + 1).padStart(2, "0")}`;
-  return { id, n: i + 1, title, hours, summary, quiz: quiz.map((qq, j) => rotate(qq, (i + j * 3) % qq.options.length)), lessons: lessons.map(([t, body], j) => ({ id: `${id}-l${j + 1}`, title: t, body })) };
+  return { id, n: i + 1, title, hours, summary, quiz: [...quiz,...additional(i)].map((qq, j) => rotate(qq, (i + j * 3) % qq.options.length)), lessons: lessons.map(([t, body], j) => ({ id: `${id}-l${j + 1}`, title: t, body })) };
 });
 
 export const TOTAL_HOURS = MODULES.reduce((s, m) => s + m.hours, 0);
