@@ -56,6 +56,12 @@ export interface CalcResult {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function calculate(items: CalcItem[], p: CalcParams): CalcResult {
+  if (!items.length || !Number.isFinite(p.fxRate) || p.fxRate <= 0 || !Number.isFinite(p.icms) || p.icms < 0 || p.icms >= 100) throw new RangeError("Câmbio ou ICMS inválido.");
+  for (const n of [p.freight,p.insurance,p.customsExpensesBRL,p.otherExpensesBRL]) if (!Number.isFinite(n) || n < 0) throw new RangeError("Despesa inválida.");
+  for (const i of items) {
+    if (!Number.isInteger(i.qty) || i.qty <= 0 || !Number.isFinite(i.unitPriceFob) || i.unitPriceFob <= 0 || !Number.isFinite(i.weightKg) || i.weightKg <= 0) throw new RangeError("Quantidade, preço ou peso inválido.");
+    for (const n of [i.ii,i.ipi,i.pis,i.cofins,i.salePriceUnitBRL]) if (!Number.isFinite(n) || n < 0) throw new RangeError("Alíquota ou preço inválido.");
+  }
   const totalFob = items.reduce((s, i) => s + i.qty * i.unitPriceFob, 0);
   const results: ItemResult[] = items.map((i) => {
     const fob = i.qty * i.unitPriceFob;
