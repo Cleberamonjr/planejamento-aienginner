@@ -15,4 +15,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: npx --yes tsx@4.19.3 --test tests/core.test.ts
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: king-comex-academy-preview
+          path: king-comex-academy/dist
